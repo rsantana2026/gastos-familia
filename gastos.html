@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Controle de Gastos - Família</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f0f13">
+<!-- Geração dinâmica do Manifest PWA para instalação no celular -->
+<script>
+const manifest = {
+  "name": "Controle de Gastos Família",
+  "short_name": "Gastos",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0f0f13",
+  "theme_color": "#0f0f13",
+  "icons": [
+    { "src": "https://flaticon.com", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+};
+const stringManifest = JSON.stringify(manifest);
+const blob = new Blob([stringManifest], {type: 'application/json'});
+const manifestURL = URL.createObjectURL(blob);
+const link = document.createElement('link');
+link.rel = 'manifest';
+link.href = manifestURL;
+document.head.appendChild(link);
+</script>
+
+<style>
+:root{--bg:#0f0f13;--card:#1c1c22;--card2:#25252e;--accent:#2ee59d;--accent2:#7c5cff;--text:#fff;--muted:#a1a1b5;--danger:#ff6b7a}
+*{box-sizing:border-box;font-family:Inter,system-ui,Arial;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);padding:16px;padding-bottom:90px;max-width:480px;margin:auto}
+h1{font-size:22px;margin:6px 0 0}.sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+.card{background:var(--card);border-radius:18px;padding:14px;margin:12px 0;border:1px solid #222}
+.row{display:flex;gap:10px}
+.stat{flex:1;background:linear-gradient(135deg,var(--card2),#1e1e28);border-radius:14px;padding:10px;text-align:center;border:1px solid #2a2a35}
+.stat b{font-size:15px;display:block;margin-top:4px}
+input,select,button{width:100%;padding:13px;border-radius:12px;border:none;margin:6px 0;font-size:15px;outline:none}
+input,select{background:var(--card2);color:white;border:1px solid #333}
+button{background:var(--accent);color:#000;font-weight:800;cursor:pointer}
+.btn-ghost{background:transparent;border:1px solid #333;color:var(--muted);margin-top:6px}
+.item{padding:12px 0;border-bottom:1px solid #222;display:flex;justify-content:space-between;align-items:center}
+.positive{color:var(--accent)}.negative{color:var(--danger)}
+.total{font-size:28px;font-weight:800}.small{font-size:12px;color:var(--muted)}
+.flex-between{display:flex;justify-content:space-between;align-items:center}
+.cat-bar{height:6px;background:#333;border-radius:10px;overflow:hidden;margin-top:6px}
+.cat-bar div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.tag{display:inline-block;background:#2a2a38;padding:3px 8px;border-radius:20px;font-size:11px;margin-left:6px;color:#c9c9e0}
+.chip{display:inline-block;background:var(--card2);border:1px solid #333;padding:6px 12px;border-radius:20px;margin:4px 4px 0 0;font-size:13px;cursor:pointer}
+.chip.active{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+.install{background:linear-gradient(135deg,#2ee59d,#7c5cff);color:#000;padding:12px;border-radius:12px;text-align:center;font-weight:800;margin:10px 0;cursor:pointer;display:none}
+.del-btn{background:transparent;color:var(--danger);width:auto;padding:4px 8px;margin:0;font-size:12px;border:1px solid #ff6b7a33}
+.meta-alerta{color:var(--danger);font-weight:bold}
+</style>
+</head>
+<body>
+<h1>💰 Meu Controle Família</h1>
+<p class="sub">Metas, Parcelamentos e PWA prontos</p>
+<div id="installBanner" class="install" onclick="installPWA()">📲 Instalar na Tela Inicial</div>
+
+<div class="row">
+<div class="stat">Hoje<b id="tHoje">R$ 0,00</b></div>
+<div class="stat">Semana<b id="tSemana">R$ 0,00</b></div>
+<div class="stat">Mês<b id="tMes">R$ 0,00</b></div>
+</div>
+
+<div class="card">
+<div class="flex-between"><b>Saldo Geral</b><span id="saldo" class="total">R$ 0,00</span></div>
+<div class="small"><span id="receitaTotal">Receitas: R$ 0</span> • <span id="gastoTotal">Gastos: R$ 0</span></div>
+</div>
+<!-- Configurar Metas -->
+<div class="card" style="background: #171724;">
+<h3 style="margin:0 0 8px">🎯 Definir Meta Mensal</h3>
+<div style="display:flex;gap:8px">
+<select id="metaCat" style="flex:1"></select>
+<input id="metaValor" type="number" placeholder="Limite R$" style="width:110px">
+<button onclick="salvarMeta()" style="width:auto;background:var(--accent2);color:white">Definir</button>
+</div>
+<div id="listaMetas" style="margin-top:8px"></div>
+</div>
+<!-- Novo Lançamento -->
+<div class="card">
+<h3 style="margin:0 0 10px">+ Novo Lançamento</h3>
+<select id="tipo" onchange="toggleRepeticao()"><option value="gasto">Gasto (-)</option><option value="receita">Receita / Crédito (+)</option></select>
+<input id="desc" placeholder="Descrição ex: Ração Apolo, Presente AMORZINHO">
+<input id="valor" type="number" step="0.01" placeholder="Valor R$">
+<!-- Sistema de Recorrência / Parcelamento -->
+<div style="display:flex; gap:8px;">
+<select id="repeticao" onchange="toggleRepeticao()" style="flex:1">
+ <option value="unico">Lançamento Único</option>
+ <option value="fixo">Mensal Fixo (Fatura/Aluguel)</option>
+ <option value="parcelado">Parcelado</option>
+</select>
+<input id="numParcelas" type="number" placeholder="Nº parcelas" style="width:110px; display:none;">
+</div>
+
+<label class="small">Categoria</label>
+<select id="categoria" onchange="updateSubcats()"></select>
+<div id="chipsCat" style="margin-bottom:8px"></div>
+
+<label class="small">Subcategoria (opcional)</label>
+<select id="subcategoria"></select>
+<div style="display:flex;gap:8px">
+<input id="novaSub" placeholder="Nova subcategoria ex: Golden, passeio..." style="flex:1">
+<button onclick="addSubcategoria()" style="width:auto">+ Sub</button>
+</div>
+
+<hr style="border:none;border-top:1px solid #2a2a35;margin:14px 0">
+<label class="small">Criar NOVA Categoria (além das existentes)</label>
+<div style="display:flex;gap:8px">
+<input id="novaCat" placeholder="Nova categoria ex: Veterinário, Escola" style="flex:1">
+<button onclick="addCategoria()" style="width:auto;background:#7c5cff;color:white">+ Cat</button>
+</div>
+<input id="data" type="date">
+<button onclick="addItem()">Adicionar Lançamento</button>
+</div>
+
+<div class="card">
+<div class="flex-between"><h3 style="margin:0">Resumo por Categoria</h3><select id="filtroPeriodo" onchange="render()" style="width:auto"><option value="dia">Hoje</option><option value="semana">Semana</option><option value="mes" selected>Mês</option><option value="total">Total Geral</option></select></div>
+<div id="resumoCat"></div>
+<div id="resumoSub" style="margin-top:12px"></div>
+</div>
+
+<div class="card">
+<h3 style="margin:0 0 8px">Lançamentos</h3>
+<div id="lista"></div>
+<button class="btn-ghost" onclick="exportar()">📤 Exportar CSV (Excel)</button>
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+ <button class="btn-ghost" onclick="exportarBackup()" style="border-color: var(--accent2); color: #bcaeff;">💾 Salvar Backup</button>
+ <button class="btn-ghost" onclick="$('fileBackup').click()" style="border-color: #e2a0ff; color: #f2d4ff;">📂 Abrir Backup</button>
+</div>
+<input type="file" id="fileBackup" accept=".json" onchange="importarBackup(this)" style="display:none;">
+<button class="btn-ghost" onclick="if(confirm('Apagar todos os dados permanentemente?')){localStorage.clear();location.reload()}" style="color:var(--danger); border-color:#ff6b7a33;">🗑️ Limpar tudo</button>
+</div>
+
+<script>
+let cats = JSON.parse(localStorage.getItem('cats_v3')||'null') || ["mercado","farmácia","padaria","remédio","refeição","água","luz","telefonia","quitanda","ração","Apolo","AMORZINHO","Rodolfo","aluguel","chazinho","dívida","prestação"];
+let subcats = JSON.parse(localStorage.getItem('subcats_v3')||'null') || {
+ "mercado":["mensal","semanal","limpeza"], "farmácia":["higiene","perfumaria"], "ração":["Apolo","Rodolfo","outros pets"],
+ "Apolo":["ração","veterinário","brinquedo","banho","remédio"], "AMORZINHO":["presente","passeio","alimentação","mimo","chazinho"],
+ "Rodolfo":["ração","veterinário","brinquedo"], "refeição":["almoço","jantar","delivery","café"], "aluguel":["casa","condomínio"],
+ "dívida":["cartão","empréstimo"], "prestação":["parcela 1","parcela 2"], "quitanda":["frutas","verduras"]
+};
+let dados = JSON.parse(localStorage.getItem('gastos_v3')||'[]');
+let metas = JSON.parse(localStorage.getItem('metas_v3')||'{}');
+
+const $ = id=>document.getElementById(id);
+$('data').valueAsDate = new Date();
+
+function save(){
+ localStorage.setItem('gastos_v3',JSON.stringify(dados));
+ localStorage.setItem('cats_v3',JSON.stringify(cats));
+ localStorage.setItem('subcats_v3',JSON.stringify(subcats));
+ localStorage.setItem('metas_v3',JSON.stringify(metas));
+}
+
+function renderCats(){
+ let options = cats.map(c=>`<option value="${c}">${c}</option>`).join('');
+ $('categoria').innerHTML = options;
+ $('metaCat').innerHTML = options;
+ $('chipsCat').innerHTML = cats.map(c=>`<span class="chip" onclick="document.getElementById('categoria').value='${c}';updateSubcats();">${c}</span>`).join('');
+ updateSubcats();
+}
+
+function updateSubcats(){
+ document.querySelectorAll('.chip').forEach(ch=>ch.classList.toggle('active', ch.textContent===$('categoria').value));
+ let cat=$('categoria').value;
+ let list=subcats[cat]||[];
+ $('subcategoria').innerHTML='<option value="">(sem subcategoria)</option>'+list.map(s=>`<option value="${s}">${s}</option>`).join('');
+}
+
+function addCategoria(){
+ let n=$('novaCat').value.trim(); if(!n) return;
+ if(!cats.includes(n)){cats.push(n); subcats[n]=[];}
+ save(); renderCats(); $('categoria').value=n; updateSubcats(); $('novaCat').value='';
+}
+
+function addSubcategoria(){
+ let cat=$('categoria').value; if(!cat) return alert('Escolha categoria primeiro');
+ let n=$('novaSub').value.trim(); if(!n) return;
+ if(!subcats[cat]) subcats[cat]=[];
+if(!subcats[cat].includes(n)) subcats[cat].push(n);
+save(); updateSubcats(); $('subcategoria').value=n; $('novaSub').value='';
+}
+function toggleRepeticao(){
+$('numParcelas').style.display = $('repeticao').value === 'parcelado' ? 'block' : 'none';
+}
+function salvarMeta(){
+let cat = $('metaCat').value;
+let val = parseFloat($('metaValor').value);
+if(!val) { delete metas[cat]; } else { metas[cat] = val; }
+save(); render(); $('metaValor').value='';
+}
+function addItem(){
+let desc=$('desc').value.trim()||'Sem descrição';
+let v=parseFloat($('valor').value); if(!v) return alert('Coloque o valor');
+let tipo=$('tipo').value; let cat=$('categoria').value; let sub=$('subcategoria').value;
+let baseData=$('data').value||new Date().toISOString().slice(0,10);
+let rep = $('repeticao').value;
+if(tipo === 'gasto' && metas[cat]){
+let gastoMesAtual = dados.filter(getRange('mes')).filter(i=>i.cat === cat && i.tipo === 'gasto').reduce((acc,i)=>acc+i.valor,0);
+if(gastoMesAtual + v > metas[cat]) alert('⚠️ Atenção: Esse gasto vai ultrapassar sua meta estabelecida para a categoria "'+cat+'"!');
+}
+if(rep === 'unico'){
+dados.unshift({id:Date.now(),desc,valor:v,tipo,cat,sub,data:baseData});
+} else if(rep === 'fixo') {
+let d = new Date(baseData + 'T00:00:00');
+for(let i=0; i<12; i++){
+let dataStr = d.toISOString().slice(0,10);
+dados.unshift({id:Date.now()+i,desc: desc + ' (Fixo)',valor:v,tipo,cat,sub,data:dataStr});
+d.setMonth(d.getMonth() + 1);
+}
+} else if(rep === 'parcelado') {
+let parcelas = parseInt($('numParcelas').value) || 1;
+let d = new Date(baseData + 'T00:00:00');
+for(let i=1; i<=parcelas; i++){
+let dataStr = d.toISOString().slice(0,10);
+dados.unshift({id:Date.now()+i,desc: desc + ' ('+i+'/'+parcelas+')',valor:v,tipo,cat,sub,data:dataStr});
+d.setMonth(d.getMonth() + 1);
+}
+}
+$('desc').value=''; $('valor').value=''; $('numParcelas').value=''; $('repeticao').value='unico'; toggleRepeticao();
+save(); render();
+}
+function del(id){if(!confirm('Excluir?'))return; dados=dados.filter(d=>d.id!==id);save();render();}
+function getRange(p){
+let hoje=new Date(); hoje.setHours(0,0,0,0);
+return d => {
+let dt = new Date(d.data + 'T00:00:00');
+if(p==='dia') return dt.toDateString()===hoje.toDateString();
+if(p==='semana'){
+let umDia = 24*60*60*1000;
+return (hoje - dt) < 7 * umDia && (hoje - dt) >= -umDia;
+}
+if(p==='mes') return dt.getMonth()===hoje.getMonth() && dt.getFullYear()===hoje.getFullYear();
+return true;
+};
+}
+function format(v){return v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function render(){
+let fHoje = dados.filter(getRange('dia'));
+let fSemana = dados.filter(getRange('semana'));
+let fMes = dados.filter(getRange('mes'));
+let fPeriodo = dados.filter(getRange($('filtroPeriodo').value));
+let somar = arr => arr.reduce((acc,i)=>acc + (i.tipo==='gasto'?-i.valor:i.valor), 0);
+let somarTipo = (arr, t) => arr.filter(i=>i.tipo===t).reduce((acc,i)=>acc+i.valor, 0);
+$('tHoje').textContent = format(somar(fHoje));
+$('tSemana').textContent = format(somar(fSemana));
+$('tMes').textContent = format(somar(fMes));
+let recTotal = somarTipo(dados, 'receita');
+let gasTotal = somarTipo(dados, 'gasto');
+$('saldo').textContent = format(recTotal - gasTotal);
+$('receitaTotal').textContent = 'Receitas: '+format(recTotal);
+$('gastoTotal').textContent = 'Gastos: '+format(gasTotal);
+dados.sort((a,b)=> new Date(b.data) - new Date(a.data));
+$('lista').innerHTML = dados.map(i=>'<div class="item"> <div> <div><b>'+i.desc+'</b> <span class="tag">'+i.cat+(i.sub?' > '+i.sub:'')+' </span></div> <div class="small">'+i.data.split('-').reverse().join('/')+'</div> </div> <div style="text-align:right"> <div class="'+(i.tipo==='gasto'?'negative':'positive')+'">'+(i.tipo==='gasto'?'-':'+')+ ' '+format(i.valor)+'</div> <button class="del-btn" onclick="del('+i.id+')">x</button> </div> </div>').join('');
+let catMap = {}, subMap = {}, totalGastoPeriodo = 0;
+fPeriodo.filter(i=>i.tipo==='gasto').forEach(i=>{
+catMap[i.cat] = (catMap[i.cat]||0) + i.valor;
+totalGastoPeriodo += i.valor;
+if(i.sub){ let k = i.cat + ' - ' + i.sub; subMap[k] = (subMap[k]||0) + i.valor; }
+});
+$('resumoCat').innerHTML = Object.keys(catMap).sort((a,b)=>catMap[b]-catMap[a]).map(c=>{
+let pct = totalGastoPeriodo ? (catMap[c]/totalGastoPeriodo)*100 : 0;
+let metaInfo = '';
+if(metas[c]){
+let estouro = catMap[c] > metas[c];
+metaInfo = '<span class="small '+(estouro?'meta-alerta':'')+'" > / Meta: '+format(metas[c])+'</span>';
+}
+return '<div style="margin-top:8px"> <div class="flex-between"><span class="small" style="color:#fff"><b>'+c+'</b>'+metaInfo+'</span> <span class="small">'+format(catMap[c])+' ('+pct.toFixed(0)+'%)</span></div> <div class="cat-bar"><div style="width:'+Math.min(pct, 100)+'%; background:'+(metas[c] && catMap[c]>metas[c]?'var(--danger)':'linear-gradient(90deg,var(--accent),var(--accent2))')+' "></div></div> </div>';
+}).join('') || 'Nenhum gasto neste período';
+$('resumoSub').innerHTML = Object.keys(subMap).length ? 'Por Subcategoria:' + Object.keys(subMap).sort((a,b)=>subMap[b]-subMap[a]).map(s=>'<div class="flex-between item" style="padding:6px 0; font-size:13px"><span>'+s+'</span> <span class="muted">'+format(subMap[s])+'</span></div>').join('') : '';
+$('listaMetas').innerHTML = Object.keys(metas).map(m => '<span class="tag" style="border:1px solid #333; padding:5px 10px; margin: 4px 4px 0 0; display:inline-block">'+m+': <b>'+format(metas[m])+'</b></span>').join('');
+}
+function exportar(){
+if(!dados.length) return alert('Nenhum dado para exportar');
+let csv = 'Data;Tipo;Descrição;Categoria;Subcategoria;Valor\n' + dados.map(i=>i.data+';'+i.tipo+';'+i.desc+';'+i.cat+';'+i.sub+';'+i.valor.toFixed(2)).join('\n');
+let blob = new Blob(["\ufeff" + csv], {type: 'text/csv;charset=utf-8;'});
+let link = document.createElement("a");
+link.href = URL.createObjectURL(blob);
+link.setAttribute("download", 'controle_gastos_'+new Date().toISOString().slice(0,10)+'.csv');
+document.body.appendChild(link); link.click(); document.body.removeChild(link);
+}
+function exportarBackup(){
+let backupObj = { version: "3.0", dados: dados, cats: cats, subcats: subcats, metas: metas };
+let str = JSON.stringify(backupObj);
+let blob = new Blob([str], {type: "application/json"});
+let link = document.createElement("a");
+link.href = URL.createObjectURL(blob);
+link.setAttribute("download", 'backup_gastos_familia_'+new Date().toISOString().slice(0,10)+'.json');
+document.body.appendChild(link); link.click(); document.body.removeChild(link);
+}
+function importarBackup(input){
+let file = input.files[0]; if(!file) return;
+let reader = new FileReader();
+reader.onload = function(e){
+try {
+let res = JSON.parse(e.target.result);
+if(res.dados && res.cats && res.subcats){
+if(confirm("Deseja substituir os dados atuais por este arquivo de backup?")){
+dados = res.dados; cats = res.cats; subcats = res.subcats; metas = res.metas || {};
+save(); renderCats(); render();
+alert("Backup restaurado com sucesso!");
+}
+} else { alert("Arquivo de backup inválido."); }
+} catch(err) { alert("Erro ao ler arquivo."); }
+};
+reader.readAsText(file);
+input.value = '';
+}
+function installPWA(){ if(deferredPrompt){ deferredPrompt.prompt(); deferredPrompt.userChoice.then(()=>{ deferredPrompt=null; $('installBanner').style.display='none'; }); } }
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',(e)=>{ e.preventDefault(); deferredPrompt=e; $('installBanner').style.display='block'; });
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('data:text/javascript,console.log("ServiceWorker%20Ativo");'); }
+renderCats();
+render();
+</script>
+</body>
+</html>
